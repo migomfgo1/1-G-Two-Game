@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0b0d">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; font-src 'self' file:; img-src 'self' file: blob:; base-uri 'none'; form-action 'none'">
+  <title>1G Two Game</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="stats.js"></script>
+  <script defer src="photos.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <div id="app">
+    <main id="page" tabindex="-1"></main>
+    <div id="actions"></div>
+    <nav aria-label="Main navigation">
+      <button data-tab="home"><svg viewBox="0 0 24 24"><path d="M3 10 12 2l9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/></svg>Overview</button>
+      <button data-tab="journal"><svg viewBox="0 0 24 24"><path d="M12 6C9 3 5 3 1.5 4.5v15C5 18 9 18 12 21c3-3 7-3 10.5-1.5v-15C19 3 15 3 12 6v15"/></svg>Journal</button>
+      <button data-tab="lab"><svg viewBox="0 0 24 24"><path d="M8 2h8m-7 0v7l-6 10a2 2 0 0 0 2 3h14a2 2 0 0 0 2-3L15 9V2M6.5 14h11"/></svg>Lab</button>
+      <button data-tab="rules"><svg viewBox="0 0 24 24"><path d="M5 4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v17l-7-5-7 5Z"/></svg>Rules</button>
+    </nav>
+  </div>
+  <div id="overlay" hidden>
+    <section role="dialog" aria-modal="true" aria-labelledby="modal-heading" id="sheet" tabindex="-1"></section>
+  </div>
+  <div id="photo-viewer" hidden role="dialog" aria-modal="true" aria-label="Attached photos">
+    <button class="photo-close" aria-label="Close photo">
+      <svg viewBox="0 0 24 24"><path d="m5 5 14 14m0-14L5 19"/></svg>
+    </button>
+    <img alt="" draggable="false">
+    <div role="status"></div>
+    <div class="photo-controls">
+      <button class="photo-prev" aria-label="Previous photo"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+      <span class="photo-counter" aria-live="polite"></span>
+      <button class="photo-next" aria-label="Next photo"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+    </div>
+  </div>
+  <noscript>Enable JavaScript to use your journal.</noscript>
+</body>
+</html>
