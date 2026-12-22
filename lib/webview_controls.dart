@@ -5,6 +5,7 @@ part of 'wwvv_webview.dart';
 class WwvvWebViewSettings {
   const WwvvWebViewSettings({
     this.bundledApp = false,
+    this.allowExternalHttps = false,
     this.incognito = false,
     this.javaScriptEnabled = true,
     this.userAgent,
@@ -15,8 +16,11 @@ class WwvvWebViewSettings {
     this.pullToRefresh = false,
   });
 
-  /// Confines navigation to the HTML file selected by [WwvvWebViewController.loadAsset].
+  /// Confines file navigation to the HTML file selected by [WwvvWebViewController.loadAsset].
   final bool bundledApp;
+
+  /// Allows a bundled app to follow HTTPS links in the same view.
+  final bool allowExternalHttps;
   final bool incognito;
   final bool javaScriptEnabled;
   final String? userAgent;
@@ -28,6 +32,7 @@ class WwvvWebViewSettings {
 
   Map<String, Object?> _toMap() => {
     'bundledApp': bundledApp,
+    'allowExternalHttps': allowExternalHttps,
     'incognito': incognito,
     'javaScriptEnabled': javaScriptEnabled,
     'userAgent': userAgent,

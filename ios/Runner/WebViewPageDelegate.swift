@@ -6,6 +6,7 @@ final class WebViewPageDelegate: NSObject, WKScriptMessageHandlerWithReply {
   private weak var webView: WKWebView?
   private let content: WKUserContentController
   private let channel: FlutterMethodChannel
+  var diaryPushBridge: DiaryPushBridge?
   private let bridgeName = "wwvvPageBridge"
   private let bootstrap = WKUserScript(source: """
     Object.defineProperty(window, 'wwvv', {
@@ -29,6 +30,7 @@ final class WebViewPageDelegate: NSObject, WKScriptMessageHandlerWithReply {
   }
 
   func invalidate() {
+    diaryPushBridge = nil
     reset()
     content.removeScriptMessageHandler(forName: bridgeName, contentWorld: .page)
   }
@@ -109,6 +111,17 @@ final class WebViewPageDelegate: NSObject, WKScriptMessageHandlerWithReply {
     guard let body = message.body as? [String: Any], let name = body["name"] as? String,
           let arguments = body["args"] as? [Any], JSONSerialization.isValidJSONObject(arguments) else {
       replyHandler(nil, "Expected a handler name and JSON argument list.")
+      return
+    }
+    if name == "getFCMToken", let bridge = diaryPushBridge {
+      guard arguments.isEmpty, let token = bridge.token(for: message.frameInfo) else {
+        replyHandler(nil, "Token unavailable for this request.")
+        return
+      }
+      #if DEBUG
+      print("[WebView] getFCMToken returning mobile_push_token=\(token)")
+      #endif
+      replyHandler(token, nil)
       return
     }
     guard let origin = originString(message.frameInfo.securityOrigin), handlers[name]?.contains(origin) == true else {

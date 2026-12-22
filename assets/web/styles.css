@@ -86,7 +86,7 @@ header {
 }
 .brand i { width: .25em; height: .75em; background: #ef1229; margin-left: .4em; transform: skewX(-19deg) }
 .brand i + i { margin-left: 2px }
-header .tool { min-width: 44px; overflow: hidden }
+header .tool { min-width: 44px; overflow: hidden; margin-right: 0; padding-right: 0 }
 .tool {
   min-height: 44px;
   min-width: 44px;
@@ -301,7 +301,7 @@ p { color: var(--muted); line-height: 1.45; overflow-wrap: anywhere }
 .eyebrow::after { content: ''; flex: 1; height: 1px; background: var(--line) }
 .eyebrow .tool { order: 2 }
 .eyebrow svg { width: 20px; color: #d7d6db }
-.comparison h2 { font: var(--display); font-size: clamp(32px, 8.6vw, 46px); letter-spacing: -.02em; max-width: 90% }
+.comparison h2 { font: var(--display); font-size: clamp(32px, 8.6vw, 46px); letter-spacing: -.02em; max-width: 90%; overflow-wrap: anywhere }
 .comparison p { margin: 9px 0; font-size: 15px }
 .comparison .secondary { margin-top: 13px }
 .group { gap: 10px; min-height: 48px; font-size: 15px }
@@ -347,6 +347,8 @@ p { color: var(--muted); line-height: 1.45; overflow-wrap: anywhere }
 #sheet p { margin: 4px 0 16px; font-size: 15px }
 #sheet > .primary { margin-top: 16px }
 .choice { width: 100%; text-align: left; min-height: 54px; padding: 12px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere }
+.rule-suggestions .choice { min-height: 44px; padding: 10px 0; font-size: 15px }
+.rule-suggestions .choice:first-of-type { border-top: 0 }
 form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px }
 form label { display: block; font-weight: 550; font-size: 14px; color: #d5d4da; min-width: 0 }
 form input:not([type=checkbox],[type=file]), textarea, select {
@@ -502,3 +504,221 @@ form .photo-picker {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important }
 }
+
+/* Tablet windows. The same nav and primary action stay visible while the page scrolls. */
+#app.tablet {
+  --pad: clamp(26px, 4vw, 64px);
+  --gutter: clamp(22px, 3.2vw, 48px);
+  max-width: 1600px;
+}
+.tablet > header {
+  flex: none;
+  min-height: clamp(72px, 8vh, 88px);
+  gap: clamp(10px, 1.5vw, 18px);
+  border-color: var(--line);
+}
+.tablet .brand { font-size: clamp(19px, 2.3vw, 28px) }
+.tablet nav {
+  flex: 1;
+  max-width: 600px;
+  align-self: stretch;
+  gap: clamp(6px, 1.8vw, 34px);
+  justify-content: center;
+  padding: 0;
+  border: none;
+}
+.tablet nav button {
+  position: relative;
+  flex: 0 1 auto;
+  flex-direction: row;
+  height: 100%;
+  min-height: 0;
+  min-width: 54px;
+  gap: 9px;
+  padding: 0 6px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.tablet nav svg { width: 23px; height: 23px }
+.tablet nav [aria-current]::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 3px;
+  background: var(--red);
+  box-shadow: 0 -2px 12px #fa122755;
+}
+.tablet #actions { padding: 0; min-width: clamp(156px, 17vw, 210px) }
+.tablet #actions button { padding: 0 18px; min-height: 46px; font-size: 16px; border-radius: 11px }
+.tablet #actions svg { width: 21px; height: 21px; stroke-width: 2 }
+@media (max-width: 979px) {
+  .tablet nav button { flex-direction: column; font-size: 13px; gap: 4px }
+  .tablet nav { gap: 1.4vw }
+  .tablet #actions button { padding: 0 12px; font-size: 15px }
+}
+
+/* Each frame of cars.jpg is 2:1. Keep that ratio through window resizing. */
+.tablet main { padding-bottom: 24px }
+.tablet .hero {
+  --hero-height: clamp(196px, min(30vw, 32vh), 454px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  height: var(--hero-height);
+  gap: clamp(15px, 1.7vw, 26px);
+  padding: 0 var(--pad);
+  background: radial-gradient(ellipse at 68% 46%, #362323, #171517 40%, var(--bg) 73%);
+}
+.tablet .hero > b {
+  font-size: clamp(210px, min(30vw, 37vh), 430px);
+  top: 50%;
+  right: 3%;
+  transform: translateY(-50%) skewX(-5deg);
+  color: #ffffff0f;
+}
+.tablet .art {
+  width: calc(2 * var(--hero-height));
+  height: 100%;
+  left: 67%;
+  bottom: 50%;
+  transform: translate(-50%,50%);
+  -webkit-mask-image: linear-gradient(90deg, transparent, black 10%, black 90%, transparent);
+  mask-image: linear-gradient(90deg, transparent, black 10%, black 90%, transparent);
+}
+.tablet .art img {
+  width: 100%; height: 300%; margin: 0;
+  -webkit-mask-image: repeating-linear-gradient(transparent, black 3%, black 28%, transparent 33.3333%);
+  mask-image: repeating-linear-gradient(transparent, black 3%, black 28%, transparent 33.3333%);
+}
+.tablet .hero h1 {
+  margin: 0 0 0 -2px;
+  font-size: clamp(66px, min(9.4vw, 12vh), 145px);
+  transform: skewX(-4deg) scaleX(.86);
+}
+.tablet .hero .tool {
+  position: relative;
+  padding: 0 16px;
+  margin: 0;
+  max-width: 35%;
+  background: #17171bd9;
+  border: 1px solid #ffffff36;
+  border-radius: 12px;
+  gap: 12px;
+  flex-direction: row-reverse;
+}
+.tablet .hero .tool span { color: var(--text); font-size: 15px }
+.tablet .hero .tool svg { width: 19px; height: 19px; color: var(--muted) }
+.tablet .line { min-height: clamp(56px, 6.4vh, 74px) }
+.tablet h2 { font-size: clamp(22px, 2.4vw, 28px) }
+.tablet .line > span { font-size: 15px }
+.tablet .metrics {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--line);
+  padding: clamp(15px, 2vh, 26px) 0;
+  margin-top: 0;
+}
+.tablet .metrics div { text-align: center; font-size: 16px }
+.tablet .metrics strong { font-size: clamp(44px, min(6.6vw, 6vh), 74px); line-height: 1.05 }
+.tablet .activity { flex-basis: 250px; padding-top: 5px }
+.tablet .plot { min-height: 120px; font-size: 14px; margin: 10px 0 40px }
+.tablet .bars i { width: min(58%, 74px); border-radius: 4px 4px 0 0 }
+.tablet .segments button { padding: 8px 24px; font-size: 15px }
+.recent { margin: 22px var(--pad) 0; border-top: 1px solid var(--line); min-width: 0 }
+.recent .line button { display: flex; align-items: center; gap: 4px; min-height: 44px; color: #ff5260; font-weight: 600 }
+.recent .line svg { width: 16px; stroke-width: 2 }
+.tablet .entry, .tablet .rule { min-height: clamp(68px, 7vh, 92px) }
+.tablet .entry small, .tablet .rule small { font-size: 14px }
+.tablet .entry-game strong, .tablet .rule button + button { font-size: 17px }
+.tablet .entry-result em { font-size: 21px }
+.tablet .rule button + button { min-width: 0 }
+.tablet .rule button + button span { min-width: 0 }
+
+@media (orientation: portrait) and (max-height: 1240px), (orientation: landscape) and (max-height: 819px) {
+  .recent .entry:nth-child(5) { display: none }
+}
+@media (min-width: 960px) and (orientation: landscape) {
+  .tablet .home {
+    display: grid;
+    grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(270px, 1fr);
+    column-gap: var(--gutter);
+  }
+  .tablet .home > :is(.hero, .metrics, .error), .tablet .activity:last-child { grid-column: 1 / -1 }
+  .tablet .activity { padding-right: 0; padding-top: 8px; min-width: 0 }
+  .tablet .activity:last-child { padding-right: var(--pad) }
+  .recent { margin: 8px var(--pad) 0 0; border: 0 }
+}
+
+/* On larger windows, use a second column for game filters or rule suggestions. */
+.columns, .experiments {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  margin: 0 var(--pad);
+  gap: var(--gutter);
+  align-items: start;
+}
+.columns > .list, .experiments .comparison { margin: 0 }
+.columns aside { padding-left: var(--gutter); border-left: 1px solid var(--line) }
+.columns .empty { padding: 44px 7% }
+.tablet .empty p { max-width: 35ch; font-size: 17px }
+.tablet .empty svg { width: 48px; height: 48px }
+.tablet .empty h2 { font-size: 29px }
+.game-time {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  width: 100%;
+  padding: 16px 0;
+  text-align: left;
+}
+.game-time span:first-child { font-weight: 600; overflow-wrap: anywhere }
+.game-time strong { font-size: 15px; font-weight: 500; color: var(--muted) }
+.game-time .track { grid-column: 1 / -1; height: 6px; color: var(--red) }
+.game-time[aria-pressed=true], .game-time[aria-pressed=true] .track { color: var(--gold) }
+.suggested .choice { gap: 18px; padding: 20px 0; line-height: 1.4 }
+.suggested svg { color: #ff5260 }
+
+.experiments { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px }
+.experiments .comparison {
+  padding: clamp(18px, 2.4vw, 34px);
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  min-width: 0;
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  background: linear-gradient(145deg, #1d1b1e, #131316);
+}
+.experiments .comparison:only-child { grid-column: 1 / -1 }
+.experiments h2 { margin: 6px 0 12px; font-size: clamp(30px, 3.6vw, 50px) }
+.experiments .idea p { flex: 1; margin: 0 0 16px }
+.experiments .idea svg { color: #ff5260 }
+.experiments .comparison h2 + p { flex: 1 }
+.experiments .group { gap: 8px; min-height: 58px }
+.experiments .group strong { min-width: 48px; font-size: 26px }
+.experiments .group span { min-width: 24% }
+.experiments .group small { font-size: 13px }
+.experiments .comparison p { font-size: 16px }
+.experiments .secondary { min-height: 48px }
+.experiments .comparison-actions { margin-top: 20px }
+.experiments .progress { flex: none }
+
+/* Modal editors stay in reach when the window shrinks or a keyboard opens. */
+.tablet + #overlay { align-items: center; padding: 22px }
+.tablet + #overlay #sheet {
+  max-width: 620px;
+  max-height: 100%;
+  border-radius: 24px;
+  border: 1px solid #ffffff2e;
+  padding: 0 28px 26px;
+  box-shadow: 0 22px 60px #0007;
+}
+.tablet + #overlay #sheet > .line { min-height: 74px }
+.tablet + #overlay .primary { min-height: 50px }
+.tablet + #overlay form { gap: 18px }
+.tablet + #overlay #session-form { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+.tablet + #overlay #session-form > * { grid-column: 1 / -1 }
+.tablet + #overlay #session-form > label:nth-of-type(-n+2) { grid-column: auto }
+.tablet + #overlay .pair { gap: 18px }
+.tablet + #overlay .switches label { min-height: 44px }

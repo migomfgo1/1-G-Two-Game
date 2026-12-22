@@ -8,6 +8,10 @@
   const overlay = document.getElementById('overlay');
   const sheet = document.getElementById('sheet');
   const app = document.getElementById('app');
+  const actions = document.getElementById('actions');
+  const nav = app.querySelector('nav');
+  const tablet = matchMedia('(min-width: 700px) and (min-height: 540px)');
+  const masthead = document.createElement('header');
   const tabs = {
     home: ['My stats', 'session', 'Add session'],
     journal: ['Journal', 'session', 'Add session'],
@@ -46,7 +50,16 @@
   let tab = 'home';
   let filter = '';
   let chart = 'minutes';
-  let idea = 'time';
+  const kinds = Object.keys(conditions);
+  let lab = {
+    defaultKind: 'time',
+    defaultTarget: 20,
+    targetOptions: [10, 20, 40, 60, 100],
+    questions: Object.fromEntries(kinds.map(kind => [kind, conditions[kind].question])),
+  };
+  let suggestions = [];
+  let selectedIdea;
+  const currentIdea = () => selectedIdea ?? lab.defaultKind;
   const descriptions = {
     time: 'Compare your win rate before noon and from 6 PM onward.',
     length: 'Compare sessions of an hour or less with longer sessions.',
@@ -67,19 +80,37 @@
     storageError = true;
   }
 
+  const brand = `<div class="brand">${safe(document.title)}<i></i><i></i></div>`;
+
+  // Move the existing controls when a window crosses the tablet breakpoint.
+  // The dialog lives outside #app, so a resize never discards an open draft.
+  function layout() {
+    app.classList.toggle('tablet', tablet.matches);
+    if (tablet.matches) {
+      masthead.innerHTML = brand;
+      masthead.append(nav, actions);
+      app.prepend(masthead);
+    } else {
+      masthead.remove();
+      app.append(actions, nav);
+    }
+    render();
+  }
+
   function header() {
     const filterable = tab === 'home' || tab === 'journal';
-    return `<header>
-        <div class="brand">${safe(document.title)}<i></i><i></i></div>
-        <button class="tool" data-action="${filterable ? 'filter' : 'help'}"
-          aria-label="${filterable ? 'Filter by game' : 'Help'}">
-          ${filterable && filter ? `<span>${safe(filter)}</span>` : ''}${icon(filterable ? 'filter' : 'info')}
-        </button>
-      </header>
+    const defaultLabel = filterable ? 'All games' : 'How it works';
+    const label = filterable && filter ? filter : tablet.matches ? defaultLabel : '';
+    const tool = `<button class="tool" data-action="${filterable ? 'filter' : 'help'}"
+        aria-label="${filterable ? 'Filter by game' : 'Help'}">
+        ${label ? `<span>${safe(label)}</span>` : ''}${icon(filterable ? 'filter' : 'info')}
+      </button>`;
+    return `${tablet.matches ? '' : `<header>${brand}${tool}</header>`}
       <div class="hero">
         <b aria-hidden="true">07</b>
         <div class="art"><img src="cars.jpg" alt="" draggable="false"></div>
         <h1>${tabs[tab][0]}</h1>
+        ${tablet.matches ? tool : ''}
       </div>`;
   }
 
@@ -111,7 +142,13 @@
           ${['minutes', 'count'].map((type, i) => `<button data-action="chart" data-type="${type}"
             aria-pressed="${chart === type}">${i ? 'Sessions' : 'Minutes'}</button>`).join('')}
         </div>
-      </section>`;
+      </section>${tablet.matches && items.length ? `
+      <section class="recent">
+        <div class="line"><h2>Recent sessions</h2>
+          <button data-action="view-journal">View all${icon('arrow')}</button>
+        </div>
+        ${sessionRows(items.slice(0, 4), true)}
+      </section>` : ''}`;
   }
 
   function empty(iconName, title, text) {
@@ -124,12 +161,12 @@
       : '';
   }
 
-  function sessionRows(items) {
+  function sessionRows(items, showDate = false) {
     return items.map(s => `<div class="entry">
       ${photoStrip(s)}
       <button class="entry-open" data-action="edit-session" data-id="${safe(s.id)}">
         ${s.photos?.length ? '' : `<span class="game-mark">${safe(Array.from(s.game)[0].toUpperCase())}</span>`}
-        <span class="entry-game"><strong>${safe(s.game)}</strong><small>${safe(s.time)}${s.role ? ' · ' + safe(s.role) : ''}</small></span>
+        <span class="entry-game"><strong>${safe(s.game)}</strong><small>${showDate ? safe(dayName(s.date)) + ' · ' : ''}${safe(s.time)}${s.role ? ' · ' + safe(s.role) : ''}</small></span>
         <span class="entry-result"><em class="${safe(s.result)}">${outcomes[s.result]}</em><small>${duration(s.minutes)}</small></span>
         ${icon('arrow')}
       </button></div>`).join('');
@@ -144,11 +181,28 @@
       if (!groups.has(item.date)) groups.set(item.date, []);
       groups.get(item.date).push(item);
     }
-    return `<div class="list">${Array.from(groups, ([date, rows]) => {
+    const list = `<div class="list">${Array.from(groups, ([date, rows]) => {
       const label = date === localDay() ? 'Today' : date === localDay(yesterday) ? 'Yesterday' : dayName(date);
       return `<section><div class="line"><h2>${label}</h2>
         <span>${duration(summary(rows).minutes)}</span></div>${sessionRows(rows)}</section>`;
     }).join('')}</div>`;
+    if (!tablet.matches) return list;
+    const totals = new Map();
+    for (const {game, minutes} of data.sessions) {
+      const name = game.toLowerCase();
+      const row = totals.get(name) || {game, minutes: 0};
+      row.minutes += minutes;
+      totals.set(name, row);
+    }
+    const games = Array.from(totals.values()).sort((a, b) => b.minutes - a.minutes);
+    return `<div class="columns">${list}<aside class="breakdown">
+      <div class="line"><h2>Play time by game</h2></div>
+      ${games.map(row => `<button class="game-time" data-action="filter-game" data-game="${safe(row.game)}"
+        aria-pressed="${match(row.game, filter)}">
+        <span>${safe(row.game)}</span><strong>${duration(row.minutes)}</strong>
+        <span class="track"><i style="width:${100 * row.minutes / games[0].minutes}%"></i></span>
+      </button>`).join('')}
+    </aside></div>`;
   }
 
   function comparison(config) {
@@ -163,7 +217,7 @@
       <div class="eyebrow">${draft ? 'Try a hypothesis' : sample.complete ? 'Test complete' : 'Hypothesis'}
         ${draft ? '' : `<button class="tool" aria-label="Edit hypothesis" data-action="edit-experiment" data-id="${safe(config.id)}">${icon('edit')}</button>`}
       </div>
-      <h2>${condition.question}</h2>
+      <h2>${safe(lab.questions[config.kind])}</h2>
       <p>${draft ? descriptions[config.kind] : `${safe(config.game || 'All games')} · since ${dayName(config.start)}`}</p>
       ${['a', 'b'].map((k, i) => `<div class="group">
         ${config.kind === 'time' ? icon(i ? 'moon' : 'sun') : `<b>${i ? 'B' : 'A'}</b>`}
@@ -182,8 +236,23 @@
   }
 
   function laboratory() {
-    return data.experiments.length ? data.experiments.map(comparison).join('') :
-      comparison({ kind: idea, game: '', start: localDay(), target: 20 });
+    if (tablet.matches && !data.experiments.length) {
+      const topics = { time: 'Time of day', length: 'Session length', team: 'Team play', warmup: 'Warm-up' };
+      const first = currentIdea();
+      const ideas = [first, ...kinds.filter(kind => kind !== first)];
+      return `<div class="experiments">${ideas.map(kind => `
+        <article class="comparison idea">
+          <div class="eyebrow">${topics[kind]}</div>
+          <h2>${safe(lab.questions[kind])}</h2>
+          <p>${descriptions[kind]}</p>
+          <button class="secondary" data-action="add-experiment" data-kind="${kind}">
+            ${icon('plus')}Test this idea
+          </button>
+        </article>`).join('')}</div>`;
+    }
+    const cards = data.experiments.length ? data.experiments.map(comparison).join('') :
+      comparison({ kind: currentIdea(), game: '', start: localDay(), target: lab.defaultTarget });
+    return tablet.matches ? `<div class="experiments">${cards}</div>` : cards;
   }
 
   // Earlier versions stored a generated question followed by an optional game name.
@@ -197,21 +266,28 @@
   function sourceLabel(source) {
     for (const [kind, question] of Object.entries(legacyQuestions)) {
       if (source === question || source.startsWith(question + ' · ')) {
-        return conditions[kind].question + source.slice(question.length);
+        return lab.questions[kind] + source.slice(question.length);
       }
     }
     return source;
   }
 
   function playbook() {
-    if (!data.rules.length) return empty('bookmark', 'Build your playbook', 'Write down what helps you play better or turn a hypothesis from the Lab into a rule.');
-    return `<div class="list"><div class="line"><h2>My rules</h2><span>Active · ${data.rules.filter(r => r.active).length}</span></div>
+    const list = !data.rules.length
+      ? empty('bookmark', 'Build your playbook', 'Write down what helps you play better or turn a hypothesis from the Lab into a rule.')
+      : `<div class="list"><div class="line"><h2>My rules</h2><span>Active · ${data.rules.filter(r => r.active).length}</span></div>
       ${data.rules.map(rule => `<div class="rule">
         <button class="toggle" data-action="toggle" data-id="${safe(rule.id)}" aria-label="${safe(rule.text)}" aria-pressed="${rule.active}">${icon('check')}</button>
         <button data-action="edit-rule" data-id="${safe(rule.id)}">
           <span>${safe(rule.text)}${rule.source ? `<small>${safe(sourceLabel(rule.source))}</small>` : ''}</span>${icon('edit')}
         </button>
       </div>`).join('')}</div>`;
+    if (!tablet.matches || !suggestions.length) return list;
+    return `<div class="columns">${list}<aside class="suggested">
+      <div class="line"><h2>Suggestions</h2></div>
+      ${suggestions.map(text => `<button class="choice" data-action="draft-rule"
+        data-text="${safe(text)}">${safe(text)}${icon('plus')}</button>`).join('')}
+    </aside></div>`;
   }
 
   function sessions() {
@@ -229,7 +305,7 @@
     page.innerHTML = header() + warning + views[tab]();
     photos.populate(page);
     page.scrollTop = scroll;
-    document.getElementById('actions').innerHTML = `<button class="primary" data-action="add-${type}">${icon('plus')}${caption}</button>`;
+    actions.innerHTML = `<button class="primary" data-action="add-${type}">${icon('plus')}${caption}</button>`;
     document.querySelectorAll('nav button').forEach(button => {
       if (button.dataset.tab === tab) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');
@@ -326,19 +402,25 @@
   }
 
   function experimentFields(e) {
-    const questions = Object.fromEntries(Object.entries(conditions).map(([k, c]) => [k, c.question]));
-    return `<label>Question<select name="kind">${options(questions, e.kind ?? 'time')}</select></label>
+    const targets = Object.fromEntries(lab.targetOptions.map(n => [n, n]));
+    // Keep an existing hypothesis editable even when its target is no longer offered.
+    if (e.target != null) targets[e.target] = e.target;
+    return `<label>Question<select name="kind">${options(lab.questions, e.kind ?? currentIdea())}</select></label>
       <p id="groups"></p>${gameField(e.game ?? filter, false)}
       <div class="pair">
         ${dateField('Start date', 'start', e.start)}
-        <label>Target sessions<select name="target">${options({10:10,20:20,40:40,60:60,100:100}, e.target ?? 20)}</select></label>
+        <label>Target sessions<select name="target">${options(targets, e.target ?? lab.defaultTarget)}</select></label>
       </div>
       <p>Each group needs half the target number of sessions. Only wins, losses and draws count.</p>`;
   }
 
   function ruleFields(r) {
+    const choices = !r.id && suggestions.length ? `<div class="rule-suggestions">
+      <div class="eyebrow">Suggestions</div>
+      ${suggestions.map(text => `<button type="button" class="choice" data-action="suggest-rule">${safe(text)}</button>`).join('')}
+    </div>` : '';
     return `${r.source ? `<p>Based on “${safe(sourceLabel(r.source))}”</p>` : ''}
-      <label>My rule<textarea name="text" required maxlength="500" rows="4" placeholder="I warm up for 5 minutes before playing.">${safe(r.text)}</textarea></label>`;
+      <label>My rule<textarea name="text" required maxlength="500" rows="4" placeholder="I warm up for 5 minutes before playing.">${safe(r.text)}</textarea></label>${choices}`;
   }
 
   const types = {
@@ -467,17 +549,21 @@
     const button = event.target.closest('button');
     if (!button) return;
     const { action, id, date } = button.dataset;
-    if (button.dataset.tab) {
-      tab = button.dataset.tab;
+    if (button.dataset.tab || action === 'view-journal') {
+      tab = button.dataset.tab || 'journal';
       render(true);
+    } else if (action === 'filter-game') {
+      filter = match(filter, button.dataset.game) ? '' : button.dataset.game;
+      render(true);
+    } else if (action === 'draft-rule') {
+      editor('rule', null, { text: button.dataset.text });
     } else if (/^(add|edit)-/.test(action)) {
-      editor(action.split('-')[1], id, { date, kind: idea });
+      editor(action.split('-')[1], id, { date, kind: button.dataset.kind });
     } else if (action === 'close') close();
     else if (action === 'filter') showFilter();
     else if (action === 'help') showHelp();
     else if (action === 'idea') {
-      const kinds = Object.keys(conditions);
-      idea = kinds[(kinds.indexOf(idea) + 1) % kinds.length];
+      selectedIdea = kinds[(kinds.indexOf(currentIdea()) + 1) % kinds.length];
       render();
     } else if (action === 'choose') {
       filter = button.dataset.game;
@@ -492,7 +578,9 @@
         ${sessionRows(rows)}<button class="primary" data-action="add-session" data-date="${date}">${icon('plus')}Add session</button>`);
     } else if (action === 'derive') {
       const source = data.experiments.find(e => e.id === id);
-      editor('rule', null, { source: conditions[source.kind].question + (source.game ? ' · ' + source.game : '') });
+      editor('rule', null, { source: lab.questions[source.kind] + (source.game ? ' · ' + source.game : '') });
+    } else if (action === 'suggest-rule') {
+      button.form.elements.namedItem('text').value = button.textContent;
     } else if (action === 'toggle') {
       commit('rules', data.rules.map(rule => rule.id === id ? { ...rule, active: !rule.active } : rule));
     }
@@ -504,6 +592,15 @@
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && overlay.hidden) render();
   });
-  render();
+  // Flutter passes validated settings as data. Leave any open editor and its draft intact.
+  window.applyDiaryConfig = config => {
+    lab = config.lab;
+    suggestions = config.rules.suggestions;
+    if (tab === 'lab' || (tablet.matches && tab === 'rules')) render();
+    document.documentElement.dataset.configVersion = String(config.version);
+    return true;
+  };
+  tablet.addEventListener('change', layout);
+  layout();
   document.documentElement.dataset.ready = 'true';
 })();

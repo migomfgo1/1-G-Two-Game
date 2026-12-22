@@ -42,11 +42,13 @@ final class BrowserWebView: NSObject, FlutterPlatformView, WKNavigationDelegate,
   private var pendingWindow: WebViewWindows.Pending?
   private let supportsWindows: Bool
   private let bundledApp: Bool
+  private let allowExternalHttps: Bool
   private var assetURL: URL?
   private let pageDelegate: WebViewPageDelegate
   private let controls = WebViewControls()
   private var observations: [NSKeyValueObservation] = []
   private var currentNavigation: WKNavigation?
+  private var mainFrameHTTPError = false
   private var pendingURL: URL?
   private var loadingDocument: HTMLDocument?
   private var visibleDocument: HTMLDocument?
@@ -62,6 +64,7 @@ final class BrowserWebView: NSObject, FlutterPlatformView, WKNavigationDelegate,
     supportsWindows = arguments["supportsWindows"] as? Bool ?? false
     let settings = arguments["settings"] as? [String: Any] ?? [:]
     bundledApp = settings["bundledApp"] as? Bool == true
+    allowExternalHttps = settings["allowExternalHttps"] as? Bool == true
     let windowId = arguments["windowId"] as? Int
     let pending = windowId.flatMap(windows.take)
     pendingWindow = pending
@@ -222,7 +225,12 @@ final class BrowserWebView: NSObject, FlutterPlatformView, WKNavigationDelegate,
         result(FlutterError(code: "invalid_url", message: "Enter an HTTP or HTTPS address.", details: nil))
         return
       }
-      load(URLRequest(url: url))
+      var request = URLRequest(url: url)
+      // WebKit supplies User-Agent. Identify the app only on explicit diary site loads.
+      if bundledApp, allowExternalHttps, DiaryPushRecipient.Website(url: url) == .diary {
+        request.setValue(Bundle.main.bundleIdentifier, forHTTPHeaderField: "X-App-Bundle-ID")
+      }
+      load(request)
     case "loadAsset":
       loadAsset(call.arguments, result: result)
       return
@@ -321,6 +329,8 @@ final class BrowserWebView: NSObject, FlutterPlatformView, WKNavigationDelegate,
   }
 
   func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+    pageDelegate.diaryPushBridge = nil
+    mainFrameHTTPError = false
     if navigation !== currentNavigation {
       pendingURL = nil
       loadingDocument = nil
@@ -336,6 +346,11 @@ final class BrowserWebView: NSObject, FlutterPlatformView, WKNavigationDelegate,
     let item = webView.backForwardList.currentItem
     visibleDocument = loadingDocument ?? item.flatMap { historyDocuments.object(forKey: $0) }
     if let document = visibleDocument, let item { historyDocuments.setObject(document, forKey: item) }
+    // Let page scripts request the token before all subresources finish loading.
+    if bundledApp, visibleDocument == nil, !mainFrameHTTPError {
+      pageDelegate.diaryPushBridge = DiaryPushBridge(webView: webView, assetURL: assetURL,
+                                                    allowExternalHttps: allowExternalHttps)
+    }
     pendingURL = nil
     sendState()
   }
@@ -344,7 +359,9 @@ final class BrowserWebView: NSObject, FlutterPlatformView, WKNavigationDelegate,
     guard navigation === currentNavigation else { return }
     pendingURL = nil
     loadingDocument = nil
+    // One stop event per finished main document, including the final redirect destination.
     pageDelegate.lifecycle("stop", url: webView.url ?? visibleDocument?.displayURL)
+    pageDelegate.diaryPushBridge?.onLoadStop()
     sendState()
   }
 
@@ -359,6 +376,7 @@ final class BrowserWebView: NSObject, FlutterPlatformView, WKNavigationDelegate,
 
   private func recordFailure(_ navigation: WKNavigation?, error: NSError, provisional: Bool) {
     guard navigation === currentNavigation else { return }
+    pageDelegate.diaryPushBridge = nil
     if error.domain == NSURLErrorDomain && error.code == NSURLErrorCancelled {
       pendingURL = nil
       loadingDocument = nil
@@ -378,6 +396,7 @@ final class BrowserWebView: NSObject, FlutterPlatformView, WKNavigationDelegate,
   }
 
   func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+    pageDelegate.diaryPushBridge = nil
     failedDocument = loadingDocument ?? visibleDocument
     failedURL = pendingURL ?? webView.url ?? failedDocument?.displayURL
     pendingURL = nil
@@ -388,14 +407,23 @@ final class BrowserWebView: NSObject, FlutterPlatformView, WKNavigationDelegate,
     sendState()
   }
 
+  private func allowsBundledNavigation(_ action: WKNavigationAction) -> Bool {
+    guard let url = action.request.url else { return false }
+    if url.isFileURL {
+      return action.targetFrame?.isMainFrame == true && url.host == assetURL?.host
+        && url.path == assetURL?.path
+    }
+    guard allowExternalHttps, url.scheme?.lowercased() == "https",
+          let host = url.host, !host.isEmpty else { return false }
+    // New-window links from the main frame open in the current view.
+    return action.targetFrame != nil || action.sourceFrame.isMainFrame
+  }
+
   func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-    if bundledApp {
-      guard action.targetFrame?.isMainFrame == true, let assetURL, let url = action.request.url,
-            url.isFileURL, url.host == assetURL.host, url.path == assetURL.path else {
-        decisionHandler(.cancel)
-        return
-      }
+    if bundledApp && !allowsBundledNavigation(action) {
+      decisionHandler(.cancel)
+      return
     }
     pageDelegate.decide(action) { [weak self] policy in
       if policy == .cancel, action.targetFrame?.isMainFrame == true, let self,
@@ -410,6 +438,9 @@ final class BrowserWebView: NSObject, FlutterPlatformView, WKNavigationDelegate,
 
   func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse,
                decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+    if response.isForMainFrame, let http = response.response as? HTTPURLResponse {
+      mainFrameHTTPError = http.statusCode >= 400
+    }
     pageDelegate.observe(response)
     decisionHandler(.allow)
   }
@@ -420,7 +451,12 @@ final class BrowserWebView: NSObject, FlutterPlatformView, WKNavigationDelegate,
 
   func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-    guard !bundledApp else { return nil }
+    if bundledApp {
+      if navigationAction.targetFrame == nil && allowsBundledNavigation(navigationAction) {
+        load(navigationAction.request)
+      }
+      return nil
+    }
     if supportsWindows && navigationAction.targetFrame == nil {
       return windows.open(configuration: configuration, opener: webView, channel: channel)
     }
